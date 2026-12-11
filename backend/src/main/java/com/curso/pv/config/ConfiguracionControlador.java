@@ -3,9 +3,9 @@ package com.curso.pv.config;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,58 +23,37 @@ public class ConfiguracionControlador {
         this.consultas = consultas;
     }
 
-    // VULNERABILIDAD: devuelve TODA la configuracion, incluidas las claves de
-    // la pasarela, el secreto JWT y la contrasena del correo, todo en claro
+    // CORRECCION DATA-02 (ADR-0014): las claves de la pasarela, el secreto JWT y la
+    // contrasena del correo salen enmascaradas (ConfiguracionDTO); el resto, tal cual
     @GetMapping("/configuracion")
-    public List<Configuracion> listar() {
-        return repositorio.findAll();
+    public List<ConfiguracionDTO> listar() {
+        return repositorio.findAll().stream().map(ConfiguracionDTO::de).toList();
     }
 
     // VULNERABILIDAD (SQLi): el filtro se concatena en la consulta nativa
     @GetMapping("/configuracion/categoria/{categoria}")
-    public List<?> porCategoria(@PathVariable String categoria) {
-        return consultas.porCategoria(categoria);
+    // CORRECCION DATA-02 (ADR-0014): mismo enmascarado; la SQLi es de otra familia
+    public List<ConfiguracionDTO> porCategoria(@PathVariable String categoria) {
+        return consultas.porCategoria(categoria).stream()
+                .filter(Configuracion.class::isInstance)
+                .map(Configuracion.class::cast)
+                .map(ConfiguracionDTO::de)
+                .toList();
     }
 
-    // VULNERABILIDAD: endpoint de diagnostico que expone variables de entorno,
-    // la cadena de conexion con usuario y password, y datos internos del servidor
+    // CORRECCION DATA-02 (ADR-0014): antes devolvia todas las variables de entorno (con
+    // DB_APP_PASSWORD, JWT_SECRET, PAGADORA_SECRET...), la cadena de conexion con usuario
+    // y contrasena, rutas y usuario del sistema, y la tabla configuracion en claro. Ahora
+    // solo responde si el backend esta arriba; para algo mas, los logs del servidor.
     @GetMapping("/diagnostico")
     public Map<String, Object> diagnostico() {
         Map<String, Object> info = new HashMap<>();
-
-        info.put("variablesEntorno", System.getenv());
-
-        Map<String, Object> sistema = new HashMap<>();
-        sistema.put("java.version", System.getProperty("java.version"));
-        sistema.put("java.home", System.getProperty("java.home"));
-        sistema.put("os.name", System.getProperty("os.name"));
-        sistema.put("os.arch", System.getProperty("os.arch"));
-        sistema.put("user.name", System.getProperty("user.name"));
-        sistema.put("user.dir", System.getProperty("user.dir"));
-        sistema.put("rutaTemporal", System.getProperty("java.io.tmpdir"));
-        info.put("propiedadesSistema", sistema);
-
-        Map<String, Object> conexion = new HashMap<>();
-        conexion.put("jdbc", "jdbc:mysql://mysql:3306/punto_venta");
-        conexion.put("usuario", "root");
-        conexion.put("password", "root123");
-        conexion.put("puertoMySqlExpuesto", 3306);
-        info.put("conexionBaseDatos", conexion);
-
-        info.put("perfilActivo", "produccion");
-        info.put("configuracionSecreta", repositorio.findAll());
+        info.put("estado", "UP");
+        info.put("horaServidor", LocalDateTime.now().toString());
+        info.put("parametrosConfigurados", repositorio.count());
         return info;
     }
 
-    // VULNERABILIDAD: el endpoint de salud revela la version exacta del servidor
-    @GetMapping("/configuracion/variables")
-    public Map<String, Object> variables(@RequestParam(defaultValue = "todos") String filtro) {
-        Map<String, Object> variables = new HashMap<>();
-        for (Map.Entry<String, String> entrada : System.getenv().entrySet()) {
-            if ("todos".equals(filtro) || entrada.getKey().toLowerCase().contains(filtro.toLowerCase())) {
-                variables.put(entrada.getKey(), entrada.getValue());
-            }
-        }
-        return variables;
-    }
+    // CORRECCION DATA-02 (ADR-0014): se elimino GET /api/configuracion/variables, que
+    // devolvia las variables de entorno del contenedor (todos los secretos de .env)
 }

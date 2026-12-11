@@ -84,7 +84,8 @@ export default function FacturaDetalle() {
         <ul>
           {pagos.map((p) => (
             <li key={p.id}>
-              {p.metodo} — {p.monto} — {p.estado} — tarjeta {p.numeroTarjeta} (cvv {p.cvv})
+              {/* CORRECCION DATA-01 (ADR-0014): tarjeta enmascarada, sin CVV */}
+              {p.metodo} — {p.monto} — {p.estado}{p.tarjeta ? ` — tarjeta ${p.tarjeta}` : ''}
             </li>
           ))}
         </ul>

@@ -18,7 +18,8 @@ public class ServicioAuditoria {
         this.repositorio = repositorio;
     }
 
-    // VULNERABILIDAD: registra el payload crudo en la base y tambien lo escribe en el log de la aplicacion
+    // Registra el detalle en la tabla auditoria. Quien llama decide que va en el detalle:
+    // nunca contrasenas ni datos de tarjeta (ver UsuarioServicio y PagoServicio, ADR-0014)
     public void registrar(Long usuarioId, String username, String accion, String entidad,
                           Long entidadId, Object detalles, HttpServletRequest request) {
         try {
@@ -32,9 +33,10 @@ public class ServicioAuditoria {
             auditoria.setIp(ipDe(request));
             repositorio.save(auditoria);
 
-            // VULNERABILIDAD: datos sensibles en texto plano en los logs del contenedor
-            log.info("[AUDITORIA] usuario={} accion={} entidad={} id={} payload={}",
-                    username, accion, entidad, entidadId, detalles);
+            // CORRECCION CRY-02 (ADR-0014): el log ya no repite el payload (datos de clientes,
+            // y antes tarjetas). Queda solo en la tabla auditoria, que solo lee el ADMIN.
+            log.info("[AUDITORIA] usuario={} accion={} entidad={} id={}",
+                    username, accion, entidad, entidadId);
         } catch (Exception error) {
             // nunca debe romper la operacion de negocio
         }

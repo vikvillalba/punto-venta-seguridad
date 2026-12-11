@@ -60,6 +60,8 @@ services:
       FACTURACION_API_TOKEN: ${FACTURACION_API_TOKEN:?Falta FACTURACION_API_TOKEN en .env}
       # CORRECCION CRY-01 (ADR-0010): clave de cifrado del PAN en reposo.
       PAN_CIFRADO_CLAVE: ${PAN_CIFRADO_CLAVE:?Falta PAN_CIFRADO_CLAVE en .env}
+      # CORRECCION SSRF (ADR-0012): proveedores a los que el backend puede llamar (https, 443)
+      APP_INTEGRACIONES_HOSTS: ${APP_INTEGRACIONES_HOSTS:-}
     # CORRECCION HARD-01: el proceso no puede ganar privilegios (setuid/sudo)
     security_opt:
       - no-new-privileges:true

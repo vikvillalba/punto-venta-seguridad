@@ -37,7 +37,7 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 
 | #   | Control                                        | Estado | Hallazgo | OWASP | STRIDE | Evidencia |
 |-----|------------------------------------------------|--------|----------|-------|--------|-----------|
-| 3.1 | Lista blanca de hosts/esquemas                 | 🔧     | SSRF-02, SSRF-03 | A10 | Information disclosure, Tampering, Elevation of privilege | `integracion/ValidadorDeDestino.java:74-86`: solo `https`, puerto 443, sin credenciales en la URL y host exacto de `app.integraciones.hosts-permitidos` (vacía por defecto, `application.yml:64`). `consultarUrl`, `enviarPost` y `verificarHost` validan antes de llamar (`IntegracionServicio.java:65, 76, 87`). `ValidadorDeDestinoTest`, `SsrfEndpointsTest`. ADR-0012 |
+| 3.1 | Lista blanca de hosts/esquemas                 | 🔧     | SSRF-02, SSRF-03 | A10 | Information disclosure, Tampering, Elevation of privilege | `integracion/ValidadorDeDestino.java:74-86`: solo `https`, puerto 443, sin credenciales en la URL y host exacto de `app.integraciones.hosts-permitidos` (vacía por defecto, `application.yml:76`). `consultarUrl`, `enviarPost` y `verificarHost` validan antes de llamar (`IntegracionServicio.java:65, 76, 87`). `ValidadorDeDestinoTest`, `SsrfEndpointsTest`. ADR-0012 |
 | 3.2 | Bloqueo de IPs privadas, loopback y link-local | 🔧     | SSRF-01, SSRF-02, SSRF-03 | A10 | Information disclosure, Elevation of privilege | `integracion/ValidadorDeDestino.java:88-97`: se resuelve el host y se rechaza si alguna IP es loopback, privada, link-local (`169.254.169.254`), `100.64/10`, `fc00::/7` o IPv4 dentro de IPv6 (`esIpInterna`). `verificarHost` ya no escanea `mysql:3306` ni `adminer:8080`. `IntegracionSsrfTest` (el servicio interno recibe 0 peticiones). ADR-0012. Riesgo residual: DNS rebinding de un proveedor de la lista |
 | 3.3 | Sin seguir redirecciones                       | 🔧     | SSRF-04  | A10   | Information disclosure | `integracion/IntegracionServicio.java:37`: `HttpClient.Redirect.NEVER`. `IntegracionServicioTest` (302 sin seguir). ADR-0006 |
 | 3.4 | No se devuelve el contenido/error crudo        | 🔧     | SSRF-01, SSRF-02 | A10 | Information disclosure | `integracion/IntegracionServicio.java:96-110`: solo `estado`, `codigoHttp` y `longitud`; si falla, "No se pudo contactar al proveedor" (el detalle va al log). `verificarHost` solo responde `disponible`. Destino rechazado: 400 `Destino no permitido`, sin motivo. `IntegracionSsrfTest`, `SsrfEndpointsTest`. ADR-0012 |
@@ -47,13 +47,13 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 
 | #   | Control                                                      | Estado | Hallazgo | OWASP | STRIDE | Evidencia |
 |-----|--------------------------------------------------------------|--------|----------|-------|--------|-----------|
-| 4.1 | La API devuelve DTOs, no entidades completas                 | 🔧     | DATA-03 (pendiente DATA-01) | A01 | Information disclosure | `usuario/UsuarioDTO.java`. ADR-0004. **Parcial:** `pago/PagoControlador.java:32-36` sigue devolviendo la entidad `Pago` |
+| 4.1 | La API devuelve DTOs, no entidades completas                 | 🔧     | DATA-03, DATA-01 | A01 | Information disclosure | `usuario/UsuarioDTO.java` (ADR-0004), `pago/PagoDTO.java` (sin PAN completo, CVV ni vencimiento) y `config/ConfiguracionDTO.java`, usados en `pago/PagoControlador.java:35, 40, 47` y `config/ConfiguracionControlador.java:30, 40`. ADR-0014 |
 | 4.2 | Contraseñas nunca salen de la API                            | 🔧     | DATA-03  | A01, A02 | Information disclosure, Spoofing | Ni `POST /api/auth/login` ni `GET /api/usuarios` devuelven `password`, `credenciales` o `principal`. ADR-0004 |
-| 4.3 | PAN enmascarado, CVV nunca devuelto                          | ❌     | DATA-01  | A01   | Information disclosure, Spoofing | `GET /api/pagos` devuelve PAN, CVV y titular; `pago/PagoServicio.java:90-91` los devuelve también al cobrar |
-| 4.4 | Sin endpoints de configuración/diagnóstico públicos          | ❌     | DATA-02  | A05   | Information disclosure | Ya piden sesión (BAC-01), pero cualquier rol lee `config/ConfiguracionControlador.java:41-67` (`/api/diagnostico`: variables de entorno, password de BD, `configuracionSecreta`), `/configuracion` y `/configuracion/variables` |
-| 4.5 | Actuator restringido                                         | ❌     | No reportado | A05 | Information disclosure | `application.yml`: `exposure.include: "*"`, `show-details: always`, `info.env.enabled: true`; cualquier sesión ve `env`, `heapdump`, etc. |
-| 4.6 | Errores sin stack trace                                      | ❌     | DATA-04  | A05   | Information disclosure | `common/ManejadorGlobalDeErrores.java:21-23` devuelve `stackTrace`; `application.yml:4-6`: `include-stacktrace: always` |
-| 4.7 | Nada sensible en localStorage / IndexedDB / cookies legibles | ❌     | No reportado (se menciona en XSS-01) | A04 | Information disclosure | `frontend/src/auth/ContextoAuth.jsx` guarda la sesión en `localStorage` (`pv_usuario`); `frontend/src/pages/Diagnostico.jsx:16` (IndexedDB) y `:60` (cookie `pv_mail` legible). La cookie `PVSESSION` ya es HttpOnly (SES-01) |
+| 4.3 | PAN enmascarado, CVV nunca devuelto                          | 🔧     | DATA-01  | A01   | Information disclosure, Spoofing | `common/Enmascarar.java` (`**** 1111`); `PagoDTO` no tiene CVV; `pago/PagoServicio.java:105-122`: el cobro responde solo estado, referencia, monto y tarjeta enmascarada. Frontend sin columna CVV ni `console.log` de la tarjeta. `PagoDatosSensiblesTest`, `DatosSensiblesWebTest`, `datos-sensibles.test.js`. ADR-0014. **Ojo:** el PAN y el CVV se siguen **guardando** en claro (5.2, 5.3) |
+| 4.4 | Sin endpoints de configuración/diagnóstico públicos          | 🔧     | DATA-02  | A05   | Information disclosure | Solo ADMIN (ADR-0010) y, además, sin secretos: `config/ConfiguracionControlador.java:49` (`/api/diagnostico` solo estado y hora), `/configuracion` enmascarada (`ConfiguracionDTO`), `/configuracion/variables` eliminado (línea 57); `/pagos/configuracion` sin la API key en la cookie `pv_gw` (`PagoControlador.java:61`). `DatosSensiblesWebTest`. ADR-0014 |
+| 4.5 | Actuator restringido                                         | 🔧     | No reportado | A05 | Information disclosure | `application.yml:97-111` (HARD-02): solo `health`, `show-details: never`, `info.env.enabled: false`. Se quitaron los enlaces a `env`/`heapdump` de `frontend/src/pages/Diagnostico.jsx`. `PropiedadesSinFugasTest`. ADR-0014 |
+| 4.6 | Errores sin stack trace                                      | 🔧     | DATA-04  | A05   | Information disclosure | `common/ManejadorGlobalDeErrores.java:52-76`: 500 `Error interno` + id (el stack trace al log), errores de Spring MVC con su código, 400 para JSON/id inválidos; `application.yml:6-8`: `include-stacktrace: never`, `include-message: never`, `include-exception: false`. `DatosSensiblesWebTest`, `PropiedadesSinFugasTest`. ADR-0014 |
+| 4.7 | Nada sensible en localStorage / IndexedDB / cookies legibles | 🔧     | No reportado (se menciona en XSS-01) | A04 | Information disclosure | `frontend/src/pages/Diagnostico.jsx`: ya no guarda `jwt.secret` en `localStorage` (`pv_cfg`) ni `pasarela.secret` en IndexedDB (`pv_cache`) y borra lo que quedó (`borrarCacheAntigua`, línea 23). `localStorage` solo tiene `pv_usuario` (nombre y roles). La cookie `pv_mail` ya se había quitado (5.5) y `PVSESSION` es HttpOnly (SES-01). `datos-sensibles.test.js`. ADR-0014 |
 
 ## 5. Criptografía y cifrado en reposo
 
@@ -83,7 +83,7 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 
 | Hallazgo | Estado | Relación |
 |---|---|---|
-| CRY-02 · Payloads sensibles en `auditoria` y logs | ❌ | Se anotó en 5.2 y 5.3. Las contraseñas ya no se auditan (DATA-03), pero los datos de tarjeta sí |
+| CRY-02 · Payloads sensibles en `auditoria` y logs | 🔧 | `pago/PagoServicio.java:105-115`: log y auditoría del cobro sin PAN, CVV, vencimiento ni credenciales; `log/ServicioAuditoria.java:38`: el log ya no repite payloads; `application.yml:119-120`: sin SQL de Hibernate en el log. `PagoDatosSensiblesTest`. ADR-0014. **Pendiente:** borrar los registros viejos de `backend/logs/` y de la tabla `auditoria` |
 | SES-03 / SES-04 · Usuario desactivado puede iniciar sesión | ❌ | `security/UsuariosDetailsService.java:30-34` no revisa `activo`. Es un fallo de autenticación (A07) sin fila en la plantilla |
 
 ## Resumen
@@ -93,7 +93,7 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 | 1. Broken Access Control | 9 | 0 |
 | 2. XSS y CSP | 5 | 0 |
 | 3. SSRF | 5 | 0 |
-| 4. Exposición de datos sensibles | 2 | 5 |
+| 4. Exposición de datos sensibles | 7 | 0 |
 | 5. Criptografía | 1 | 5 |
 | 6. Gestión de sesiones | 4 | 4 |
-| **Total** | **26** | **14** |
+| **Total** | **31** | **9** |

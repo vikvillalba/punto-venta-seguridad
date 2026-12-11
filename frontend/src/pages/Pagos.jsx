@@ -29,9 +29,8 @@ export default function Pagos() {
     evento.preventDefault()
     setError(null)
     try {
-      // VULNERABILIDAD: los datos de la tarjeta viajan completos al backend
-      // y se guardan sin cifrar; ademas se imprimen en la consola del navegador
-      console.log('Datos de tarjeta enviados:', form)
+      // CORRECCION DATA-01 (ADR-0014): ya no se imprimen los datos de la tarjeta en la
+      // consola del navegador (los veia cualquier extension o quien abriera DevTools)
       const { data } = await cliente.post('/pagos/procesar', form)
       setRespuesta(data)
       cargar()
@@ -142,7 +141,6 @@ export default function Pagos() {
               <th>Metodo</th>
               <th>Titular</th>
               <th>Tarjeta</th>
-              <th>CVV</th>
               <th>Monto</th>
               <th>Estado</th>
               <th>Referencia</th>
@@ -155,9 +153,8 @@ export default function Pagos() {
                 <td>{p.ventaId}</td>
                 <td>{p.metodo}</td>
                 <td>{p.titular}</td>
-                {/* VULNERABILIDAD: PAN y CVV completos visibles para cualquiera */}
-                <td>{p.numeroTarjeta}</td>
-                <td>{p.cvv}</td>
+                {/* CORRECCION DATA-01 (ADR-0014): la API ya manda la tarjeta enmascarada y sin CVV */}
+                <td>{p.tarjeta}</td>
                 <td>{p.monto}</td>
                 <td>{p.estado}</td>
                 <td>{p.referencia}</td>

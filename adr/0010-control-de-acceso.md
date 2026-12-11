@@ -1,12 +1,5 @@
 # ADR-0010 · Control de acceso: roles, propiedad de objetos, CSRF y CORS
 
-- **Estado:** Aceptado (pruebas pendientes de ejecutar, ver [Pruebas](#pruebas))
-- **Fecha:** 2026-12-09
-- **Autor(es):** Pablo Zamora. Integra el commit "Seguridad en APIs" de Marisol (`00c7ac2`).
-- **Hallazgos relacionados:** BAC-02, BAC-03, BAC-04, BAC-05, BAC-06
-- **Controles del checklist:** 1.3 a 1.9 (sección 1, Broken Access Control)
-- **Uso de IA:** el análisis y parte del código se hicieron con apoyo de un asistente de IA (Claude); se revisaron y validaron en el equipo.
-
 ## Contexto
 
 ADR-0001 hizo que la API exigiera sesión, pero dejó documentado que **cualquier usuario autenticado podía usar todos los módulos**. Con una cuenta de VENDEDOR:

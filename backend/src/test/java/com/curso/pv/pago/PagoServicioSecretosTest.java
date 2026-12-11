@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import com.curso.pv.common.Enmascarar;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -52,18 +54,20 @@ class PagoServicioSecretosTest {
 
         Map<String, Object> configuracion = servicio.configuracionPasarela();
 
-        assertThat(configuracion.get("apiKey")).isEqualTo(API_KEY_DE_PRUEBA);
-        assertThat(configuracion.get("apiSecret")).isEqualTo(API_SECRET_DE_PRUEBA);
-        assertThat(configuracion.get("apiKey")).isNotEqualTo(LITERAL_HARDCODEADO_ORIGINAL);
+        // ADR-0014 (DATA-02): la API key ahora sale enmascarada ("****" + ultimos 4) y el
+        // secreto no sale. Se sigue comprobando que el valor es el inyectado y no el literal.
+        assertThat(configuracion.get("apiKey")).isEqualTo(Enmascarar.secreto(API_KEY_DE_PRUEBA));
+        assertThat(configuracion.get("apiKey")).isNotEqualTo(Enmascarar.secreto(LITERAL_HARDCODEADO_ORIGINAL));
+        assertThat(configuracion).doesNotContainKey("apiSecret");
     }
 
     @Test
     @DisplayName("Dos instancias con distintas credenciales devuelven valores distintos")
     void doblandoLasCredencialesCambiaLaRespuesta() {
-        PagoServicio conA = new PagoServicio("api-key-A", "secreto-A",
+        PagoServicio conA = new PagoServicio("api-key-de-prueba-A", "secreto-A",
                 mock(PagoRepositorio.class), mock(PagoConsultasInseguras.class),
                 mock(VentaRepositorio.class), mock(ServicioAuditoria.class), mock(UsuarioActual.class));
-        PagoServicio conB = new PagoServicio("api-key-B", "secreto-B",
+        PagoServicio conB = new PagoServicio("api-key-de-prueba-B", "secreto-B",
                 mock(PagoRepositorio.class), mock(PagoConsultasInseguras.class),
                 mock(VentaRepositorio.class), mock(ServicioAuditoria.class), mock(UsuarioActual.class));
 

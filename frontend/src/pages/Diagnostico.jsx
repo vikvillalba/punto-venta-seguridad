@@ -1,30 +1,14 @@
 import { useEffect, useState } from 'react'
 import cliente from '../api/client'
 
-// Convierte las filas [{clave, valor}] de /configuracion en un mapa simple.
-function mapaConfig(filas) {
-    const mapa = {}
-    for (const fila of filas ?? []) mapa[fila.clave] = fila.valor
-    return mapa
-}
-
-// VULNERABILIDAD: "cachea" un secreto en IndexedDB (la base de datos local del
-// navegador). No se ve en pantalla: hay que abrir DevTools > Application >
-// IndexedDB para encontrarlo.
-function guardarEnIndexedDB(clave, valor) {
+// CORRECCION 4.7 (ADR-0014): esta pantalla ya no copia secretos al navegador. Antes
+// guardaba jwt.secret y correo.admin en localStorage (pv_cfg) y pasarela.secret en
+// IndexedDB (pv_cache), donde cualquier script de la pagina (o un XSS) los leia. Los
+// secretos se quedan en el servidor; aqui solo se borra lo que dejaron versiones anteriores.
+function borrarCacheAntigua() {
     try {
-        const solicitud = indexedDB.open('pv_cache', 1)
-        solicitud.onupgradeneeded = (e) => {
-            const db = e.target.result
-            if (!db.objectStoreNames.contains('ajustes')) {
-                db.createObjectStore('ajustes', { keyPath: 'id' })
-            }
-        }
-        solicitud.onsuccess = (e) => {
-            const db = e.target.result
-            const tx = db.transaction('ajustes', 'readwrite')
-            tx.objectStore('ajustes').put({ id: clave, valor })
-        }
+        localStorage.removeItem('pv_cfg')
+        indexedDB.deleteDatabase('pv_cache')
     } catch {
         /* ignorar */
     }
@@ -32,46 +16,21 @@ function guardarEnIndexedDB(clave, valor) {
 
 export default function Diagnostico() {
     const [salud, setSalud] = useState(null)
-    const [cacheado, setCacheado] = useState(false)
+    const [diagnostico, setDiagnostico] = useState(null)
+    const [pasarela, setPasarela] = useState(null)
 
     useEffect(() => {
+        borrarCacheAntigua()
         cliente.get('/salud').then((r) => setSalud(r.data)).catch(() => {})
+        cliente.get('/diagnostico').then((r) => setDiagnostico(r.data)).catch(() => {})
 
-        // La app "cachea" la configuración en el navegador para acelerar el checkout.
-        // VULNERABILIDAD: cada secreto queda guardado del lado del cliente, repartido
-        // en varios almacenes, en vez de mantenerse solo en el servidor.
-        cliente
-            .get('/configuracion')
-            .then((r) => {
-                const cfg = mapaConfig(r.data)
+        // CORRECCION CRY (5.5, ADR-0011): antes se guardaba la contrasena de correo en
+        // una cookie legible por JS codificada en base64 (`btoa(correo)`); base64 no es
+        // cifrado. Se quito: si un dato no deberia ser legible por el cliente, no se manda.
 
-                // 1) localStorage: visible en DevTools > Application > Local Storage.
-                localStorage.setItem(
-                    'pv_cfg',
-                    JSON.stringify({ jwt: cfg['jwt.secret'], correo: cfg['correo.admin'] }),
-                )
-
-                // 2) IndexedDB: base de datos local del navegador.
-                guardarEnIndexedDB('pasarela', cfg['pasarela.secret'])
-
-                // CORRECCION CRY (5.5, ADR-0011): antes esto guardaba la contrasena de
-                // correo en una cookie legible por JS codificada en base64
-                // (`btoa(correo)`), como si codificar fuera protegerla -- base64 no es
-                // cifrado, cualquiera la decodifica con atob() en la consola. No existia
-                // ninguna razon real para que el navegador tuviera esta contrasena, asi
-                // que se quito del todo en vez de "cifrarla" de mentiras en el cliente:
-                // si un dato no deberia ser legible por el cliente, la solucion no es
-                // ofuscarlo, es no mandarlo. (El resto del cacheo en localStorage/IndexedDB
-                // de esta funcion sigue siendo la demostracion de DATA 4.7, sin tocar.)
-
-                setCacheado(true)
-            })
-            .catch(() => {})
-
-        // 3) Cookie protegida (HttpOnly): la emite el backend al pedir la config de la
-        //    pasarela. No se puede leer con document.cookie; hay que interceptar la
-        //    respuesta con un proxy (Burp Suite) para ver la cabecera Set-Cookie.
-        cliente.get('/pagos/configuracion').catch(() => {})
+        // CORRECCION DATA-02 (ADR-0014): /pagos/configuracion ya no deja la API key en la
+        // cookie pv_gw (la expira) y responde la configuracion enmascarada
+        cliente.get('/pagos/configuracion').then((r) => setPasarela(r.data)).catch(() => {})
     }, [])
 
     return (
@@ -84,31 +43,22 @@ export default function Diagnostico() {
             </section>
 
             <section>
-                <h2>Configuracion</h2>
-                <p style={{ color: '#6b7280' }}>
-                    La configuracion de la tienda se cacheo localmente para acelerar el
-                    checkout {cacheado ? '✓' : '…'}.
-                </p>
+                <h2>Diagnostico</h2>
+                {diagnostico && <pre>{JSON.stringify(diagnostico, null, 2)}</pre>}
             </section>
 
             <section>
-                <h2>Endpoints de Spring Boot Actuator</h2>
-                {/* VULNERABILIDAD: actuator expone todos los endpoints sin autenticacion */}
+                <h2>Pasarela de pago</h2>
+                {pasarela && <pre>{JSON.stringify(pasarela, null, 2)}</pre>}
+            </section>
+
+            <section>
+                <h2>Spring Boot Actuator</h2>
+                {/* CORRECCION 4.5 (HARD-02, ADR-0014): solo health esta expuesto; env,
+                    configprops y heapdump ya no existen, asi que no se enlazan */}
                 <p>
-                    <a href="/actuator" target="_blank" rel="noreferrer">
-                        /actuator
-                    </a>
-                    {' | '}
-                    <a href="/actuator/env" target="_blank" rel="noreferrer">
-                        /actuator/env
-                    </a>
-                    {' | '}
-                    <a href="/actuator/configprops" target="_blank" rel="noreferrer">
-                        /actuator/configprops
-                    </a>
-                    {' | '}
-                    <a href="/actuator/heapdump" target="_blank" rel="noreferrer">
-                        /actuator/heapdump
+                    <a href="/actuator/health" target="_blank" rel="noreferrer">
+                        /actuator/health
                     </a>
                 </p>
             </section>

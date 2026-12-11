@@ -1,12 +1,5 @@
 # ADR-0011 · XSS y CSP: salida codificada en React y en el reporte HTML, CSP en nginx y en la API
 
-- **Estado:** Aceptado (pruebas de backend pendientes de ejecutar, ver [Pruebas](#pruebas))
-- **Fecha:** 2026-12-10
-- **Autor(es):** Pablo Emilio Zamora Gamez. Amplía ADR-0002 (escape de `nombreCliente`).
-- **Hallazgos relacionados:** XSS-01, XSS-02, XSS-03, XSS-04
-- **Controles del checklist:** 2.1 a 2.5 (sección 2, XSS y CSP)
-- **Uso de IA:** el análisis y parte del código se hicieron con apoyo de un asistente de IA (Claude); se revisaron y validaron en el equipo.
-
 ## Contexto
 
 ADR-0002 escapó el parámetro `nombreCliente` del reporte HTML, pero el resto de la familia seguía abierta. Cualquier texto guardado (descripción de un producto, nombre de un cliente, observaciones de una venta, username) llegaba al navegador como HTML y se ejecutaba:

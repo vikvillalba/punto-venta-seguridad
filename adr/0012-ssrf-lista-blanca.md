@@ -1,12 +1,5 @@
 # ADR-0012 · SSRF: lista blanca de proveedores, solo IP públicas y respuestas sin contenido
 
-- **Estado:** Aceptado (pruebas de backend pendientes de ejecutar, ver [Pruebas](#pruebas))
-- **Fecha:** 2026-12-10
-- **Autor(es):** Pablo Emilio Zamora Gamez. Completa ADR-0006 (cliente HTTP con límites, de Marisol Ruiz Pacheco).
-- **Hallazgos relacionados:** SSRF-01, SSRF-02, SSRF-03 (SSRF-04 ya lo cubre ADR-0006)
-- **Controles del checklist:** 3.1, 3.2 y 3.4 (sección 3, SSRF)
-- **Uso de IA:** el análisis y parte del código se hicieron con apoyo de un asistente de IA (Claude); se revisaron y validaron en el equipo.
-
 ## Contexto
 
 `/api/integraciones` deja que el usuario elija a qué URL le hace una petición el backend. ADR-0006 le puso timeouts, límite de tamaño y quitó las redirecciones, pero dejó escrito que **eso no impide el SSRF**: el servidor seguía aceptando cualquier host, puerto y esquema. Desde la pantalla *Reportes → Verificar URL de proveedor*, que además traía precargada la URL de metadatos de la nube:
@@ -41,7 +34,7 @@ Si algo falla, responde **400 `{"error": "Destino no permitido"}`**, siempre el 
 
 ### 2. La lista blanca es configuración, y vacía por defecto
 
-`backend/src/main/resources/application.yml:64`:
+`backend/src/main/resources/application.yml:76`:
 
 ```yaml
 app:

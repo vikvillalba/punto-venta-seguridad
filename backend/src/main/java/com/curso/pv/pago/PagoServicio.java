@@ -1,5 +1,6 @@
 package com.curso.pv.pago;
 
+import com.curso.pv.common.Enmascarar;
 import com.curso.pv.log.ServicioAuditoria;
 import com.curso.pv.security.UsuarioActual;
 import com.curso.pv.venta.Venta;
@@ -65,8 +66,9 @@ public class PagoServicio {
     }
 
     /**
-     * VULNERABILIDAD: la pasarela es simulada, pero el backend guarda el PAN y el
-     * CVV completos sin cifrar y devuelve la respuesta con toda la informacion.
+     * VULNERABILIDAD (cifrado en reposo, familia 5): el PAN y el CVV todavia se guardan
+     * sin cifrar en la tabla pagos. CORRECCION DATA-01 (ADR-0014): ya no salen en la
+     * respuesta, en el log ni en la auditoria.
      */
     @Transactional
     public Map<String, Object> procesar(PagoRequest datos) {
@@ -84,10 +86,6 @@ public class PagoServicio {
         String vencimiento = datos.fechaVencimiento();
         BigDecimal monto = venta.getTotal();             // el monto lo pone el servidor
 
-        // VULNERABILIDAD: datos de tarjeta escritos en el log del contenedor
-        log.info("Procesando pago con la pasarela apiKey={} apiSecret={} tarjeta={} cvv={} titular={}",
-                apiKey, apiSecret, numeroTarjeta, cvv, titular);
-
         Pago pago = new Pago();
         pago.setVentaId(ventaId);
         pago.setMetodo(metodo);
@@ -101,17 +99,27 @@ public class PagoServicio {
 
         Pago guardado = pagos.save(pago);
 
-        // VULNERABILIDAD: la auditoria almacena el payload con los datos de la tarjeta
-        auditoria.registrar(usuarioActual.id(), usuarioActual.username(), "PAGO", "VENTA",
-                ventaId, datos);
+        // CORRECCION DATA-01 / CRY-02 (ADR-0014): ni el log ni la auditoria guardan el PAN,
+        // el CVV, el vencimiento o las credenciales de la pasarela (antes se escribia todo
+        // el PagoRequest en la tabla auditoria y el log tenia apiKey, apiSecret, tarjeta y cvv)
+        String tarjeta = Enmascarar.tarjeta(numeroTarjeta);
+        log.info("Pago {} de la venta {} con tarjeta {}", guardado.getReferencia(), ventaId, tarjeta);
 
+        Map<String, Object> detalle = new HashMap<>();
+        detalle.put("ventaId", ventaId);
+        detalle.put("metodo", metodo);
+        detalle.put("tarjeta", tarjeta);
+        detalle.put("monto", monto);
+        detalle.put("referencia", guardado.getReferencia());
+        auditoria.registrar(usuarioActual.id(), usuarioActual.username(), "PAGO", "VENTA",
+                ventaId, detalle);
+
+        // CORRECCION DATA-01 (ADR-0014): la respuesta ya no trae numeroTarjeta, cvv ni
+        // apiKeyUtilizada; solo lo que el cajero necesita para el ticket
         respuesta.put("estado", guardado.getEstado());
         respuesta.put("referencia", guardado.getReferencia());
         respuesta.put("monto", guardado.getMonto());
-        // VULNERABILIDAD: se devuelve el numero completo de la tarjeta al cliente
-        respuesta.put("numeroTarjeta", guardado.getNumeroTarjeta());
-        respuesta.put("cvv", guardado.getCvv());
-        respuesta.put("apiKeyUtilizada", apiKey);
+        respuesta.put("tarjeta", tarjeta);
         return respuesta;
     }
 
@@ -139,11 +147,13 @@ public class PagoServicio {
         return consultas.porTarjeta(numero);
     }
 
-    // VULNERABILIDAD: expone la configuracion de credenciales de la pasarela
+    // CORRECCION DATA-02 (ADR-0014): antes devolvia apiKey y apiSecret en claro. La API
+    // key sale enmascarada (sus ultimos 4, para saber cual esta configurada) y del secreto
+    // solo se dice si existe.
     public Map<String, Object> configuracionPasarela() {
         Map<String, Object> configuracion = new HashMap<>();
-        configuracion.put("apiKey", apiKey);
-        configuracion.put("apiSecret", apiSecret);
+        configuracion.put("apiKey", Enmascarar.secreto(apiKey));
+        configuracion.put("secretoConfigurado", apiSecret != null && !apiSecret.isBlank());
         configuracion.put("endpoint", "https://api.pasarela-simulada.local/v1/cobros");
         configuracion.put("modo", "produccion");
         return configuracion;

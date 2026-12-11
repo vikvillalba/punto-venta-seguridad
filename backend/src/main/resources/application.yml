@@ -1,9 +1,11 @@
 server:
   port: 8080
+  # CORRECCION DATA-04 (ADR-0014): la pagina de error de Spring (/error) tampoco
+  # devuelve el stack trace, el mensaje ni la clase de la excepcion
   error:
-    include-stacktrace: always
-    include-message: always
-    include-exception: true
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
   servlet:
     # CORRECCION SES-01 (ADR-0005): cookie de sesion protegida y de vida corta.
     session:
@@ -58,6 +60,20 @@ spring:
   # a crear el InMemoryUserDetailsManager que leeria estas propiedades.
 
 app:
+  # CORRECCION BAC-06 (ADR-0010): origenes que pueden llamar a la API con credenciales
+  # (CORS). Separados por coma; se puede sobreescribir con APP_CORS_ORIGENES.
+  # https://localhost:5443 es el frontend en Docker desde que se sirve por HTTPS
+  # (ADR-0013): sin el, Spring rechaza con 403 el POST del login, que lleva cabecera
+  # Origin. http://localhost:5173 queda para el servidor de desarrollo (npm run dev).
+  # (Este bloque y el de integraciones se habian perdido en el merge de cifrado.)
+  cors:
+    origenes: ${APP_CORS_ORIGENES:http://localhost:5173,https://localhost:5443}
+  # CORRECCION SSRF-01/02/03 (ADR-0012): proveedores a los que el backend puede llamar
+  # desde /api/integraciones (solo https y puerto 443). Separados por coma, por ejemplo
+  # APP_INTEGRACIONES_HOSTS=api.pagadora.com,api.facturacion.com
+  # Vacio = ninguno: las integraciones quedan cerradas hasta que se configuren.
+  integraciones:
+    hosts-permitidos: ${APP_INTEGRACIONES_HOSTS:}
   # CORRECCION CTRL-03 (ADR-0009): secretos fuera del codigo. Vienen de variables
   # de entorno (.env, fuera de Git); sin valor por defecto, para que el arranque
   # falle en vez de usar un secreto de ejemplo si falta alguna en produccion.
@@ -97,7 +113,10 @@ management:
 logging:
   level:
     root: INFO
-    com.curso.pv: DEBUG
-    org.hibernate.SQL: DEBUG
+    # CORRECCION CRY-02 (ADR-0014): en DEBUG, Hibernate escribia cada SQL; las consultas
+    # nativas inseguras llevan los valores concatenados (por ejemplo el numero de tarjeta
+    # de /api/pagos/tarjeta), asi que terminaban en el log
+    com.curso.pv: INFO
+    org.hibernate.SQL: WARN
   file:
     name: /app/logs/punto-venta.log
