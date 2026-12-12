@@ -1,8 +1,8 @@
 import { Component } from 'react'
 
-// VULNERABILIDAD: el error boundary muestra la respuesta cruda del backend,
-// que incluye el stack trace completo del servidor, la clase de la excepcion
-// y el mensaje original de MySQL
+// CORRECCION DATA-04 (ADR-0014): antes mostraba la respuesta cruda del backend (con el
+// stack trace del servidor) y el stack de JavaScript, y escribia el error en la consola.
+// Ahora solo muestra un mensaje generico; el detalle real queda en el log del servidor.
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
@@ -13,34 +13,14 @@ export default class ErrorBoundary extends Component {
     return { error }
   }
 
-  componentDidCatch(error, info) {
-    // VULNERABILIDAD: se registra el error con datos sensibles en la consola
-    console.error('Error capturado:', error, info)
-  }
-
   render() {
     const { error } = this.state
     if (!error) return this.props.children
 
-    const detalleServidor = error.response?.data
-
     return (
       <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
         <h1>Ocurrio un error</h1>
-
-        {detalleServidor ? (
-          <>
-            <p>
-              El servidor respondio con: {error.response.status} {error.response.statusText}
-            </p>
-            <pre style={{ whiteSpace: 'pre-wrap', background: '#fee2e2', padding: '1rem' }}>
-              {typeof detalleServidor === 'string' ? detalleServidor : JSON.stringify(detalleServidor, null, 2)}
-            </pre>
-          </>
-        ) : (
-          <pre style={{ whiteSpace: 'pre-wrap', background: '#f4f4f5', padding: '1rem' }}>{error.stack}</pre>
-        )}
-
+        <p>Algo salio mal al mostrar esta pantalla. Recarga la pagina o vuelve a intentarlo mas tarde.</p>
         <button onClick={() => window.location.reload()}>Recargar</button>
       </div>
     )

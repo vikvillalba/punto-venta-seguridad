@@ -57,11 +57,22 @@ Regla general: **lo que el cliente no necesita, no se le manda**. Las rutas son 
 
 - `Diagnostico.jsx` ya no descarga `/configuracion` ni guarda nada en `localStorage`/IndexedDB. Al abrirse, `borrarCacheAntigua()` (línea 23) borra `pv_cfg` y la base `pv_cache` que dejaron versiones anteriores. Muestra el diagnóstico mínimo y la configuración enmascarada de la pasarela.
 - `localStorage` solo conserva `pv_usuario` (nombre y roles para pintar el menú; el backend decide los permisos, ADR-0010).
-- Actuator ya estaba limitado a `health` sin detalles por HARD-02 (`application.yml:103`); se quitaron de `Diagnostico.jsx` los enlaces a `env`, `configprops` y `heapdump`.
+- Actuator ya estaba limitado a `health` sin detalles por HARD-02 (`application.yml:103`); se quitaron de `Diagnostico.jsx` los enlaces a actuator: `env`, `configprops` y `heapdump` ya no existen, y `health` tampoco servía desde el navegador porque nginx solo reenvía `/api/` al backend (abría la propia app). El estado del backend ya se muestra con `/api/salud`.
+- Se quitó del pie de página (`frontend/src/layout/Layout.jsx`) el botón "Diagnostico del sistema".
 
 ### 7. Regresión corregida de paso: CSP en nginx (ADR-0011)
 
 El merge de cifrado en reposo pasó `frontend/nginx.conf` a HTTPS y en el camino **se perdieron la CSP y las cabeceras de seguridad** de ADR-0011 (volvió el comentario "sin cabeceras de seguridad"). Las pruebas `frontend/tests/xss.test.js` lo detectaron. Se restauraron dentro del `server` del 443 (`nginx.conf:25-28`), sin tocar el resto de la configuración TLS.
+
+### 8. Correcciones agregadas en la revisión del 2026-12-11
+
+| Problema | Corrección | Prueba |
+|---|---|---|
+| `frontend/src/api/client.js` escribía **cada petición y respuesta** en la consola del navegador: la contraseña del login, el número de tarjeta y el CVV del cobro, y todo lo que devolvía la API | Se quitaron los interceptores que registraban | `datos-sensibles.test.js` › consola del cliente HTTP |
+| `frontend/src/components/ErrorBoundary.jsx` mostraba la respuesta cruda del backend y el stack de JavaScript | Muestra un mensaje genérico | `datos-sensibles.test.js` › pantalla de error |
+| `reporte/ReporteServicio.ventasPorPeriodo` respondía 200 con el mensaje de MySQL **y la consulta SQL completa** cuando fallaba | 500 `No se pudo generar el reporte`; el detalle va al log | `reporte/ReporteErroresTest` |
+| `POST /api/usuarios/{id}/password` recibía la contraseña en la URL (queda en el historial y en los logs de nginx) | Cuerpo JSON validado (`usuario/CambioPasswordRequest.java`) | `config/CambioPasswordTest` |
+| `PagoDTO` enmascaraba `numero_tarjeta`, que desde ADR-0016 guarda el PAN **cifrado**: mostraba 4 dígitos sin sentido | Usa `pan_ultimos4` | `PagoDatosSensiblesTest.pagoDtoSinCampos` (ahora con un cifrado de ejemplo) |
 
 ## Alternativas consideradas
 

@@ -65,3 +65,17 @@ test('PAN y CVV: ninguna pantalla pinta numeroTarjeta ni cvv de la API', () => {
 test('actuator: no se enlazan endpoints que ya no existen (env, heapdump, configprops)', () => {
   assert.deepEqual(buscar(/\/actuator\/(env|heapdump|configprops|beans|mappings)/), [])
 })
+
+test('layout: ya no hay boton "Diagnostico del sistema" en el pie de pagina', () => {
+  assert.doesNotMatch(leer('src/layout/Layout.jsx'), /Diagnostico del sistema/)
+})
+
+test('consola: el cliente HTTP no escribe peticiones ni respuestas (contrasenas, tarjetas)', () => {
+  const cliente = leer('src/api/client.js').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')
+  assert.doesNotMatch(cliente, /console\.(log|info|debug|warn|error)\(/)
+})
+
+test('errores: la pantalla de error no muestra la respuesta del backend ni el stack', () => {
+  const boundary = leer('src/components/ErrorBoundary.jsx').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')
+  assert.doesNotMatch(boundary, /error\.response|error\.stack|console\.(log|error)\(/)
+})

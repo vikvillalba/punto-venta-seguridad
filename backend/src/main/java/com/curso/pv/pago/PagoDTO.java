@@ -1,7 +1,5 @@
 package com.curso.pv.pago;
 
-import com.curso.pv.common.Enmascarar;
-
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
@@ -30,7 +28,9 @@ public record PagoDTO(
                 pago.getVentaId(),
                 pago.getMetodo(),
                 pago.getTitular(),
-                Enmascarar.tarjeta(pago.getNumeroTarjeta()),
+                // numero_tarjeta ahora guarda el PAN cifrado (ADR-0016): los ultimos 4 salen de
+                // pan_ultimos4. Enmascarar el cifrado daria 4 digitos sin sentido.
+                pago.getPanUltimos4() != null ? "**** " + pago.getPanUltimos4() : "****",
                 pago.getMonto(),
                 pago.getEstado(),
                 pago.getReferencia(),

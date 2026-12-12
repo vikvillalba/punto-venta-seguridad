@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/ContextoAuth.jsx'
 
 const ENLACES = [
@@ -75,10 +75,6 @@ export default function Layout() {
         <main style={{ flex: 1, padding: '1.25rem' }}>
           <Outlet />
         </main>
-
-        <footer style={{ padding: '0.75rem 1.25rem', borderTop: '1px solid #e5e7eb', color: '#6b7280' }}>
-          {esAdmin() && <Link to="/diagnostico">Diagnostico del sistema</Link>}
-        </footer>
       </div>
     </div>
   )

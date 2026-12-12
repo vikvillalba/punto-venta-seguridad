@@ -98,10 +98,3 @@ Para ver que fallan sin la defensa, rompe una a la vez y deshazla con Ctrl+Z (no
 | `config/SecurityConfig.java`: quitar la línea de `/api/ventas/buscar` | `RbacCsrfCorsTest.vendedorRecibe403` |
 | `config/CorsConfig.java`: `setAllowedOriginPatterns(List.of("*"))` | `RbacCsrfCorsTest.origenDesconocidoRechazado` |
 | `venta/AutorizacionVenta.java`: comentar el `if` con su `throw` en `exigirAcceso` | `BolaVentaTest.vendedorNoPuedeAccederAVentaAjena` |
-
-Resultado (completar al ejecutar):
-
-| Versión | Resultado |
-|---|---|
-| Con un sabotaje | 🔴 _pendiente_ |
-| Con las correcciones | 🟢 _pendiente_ |

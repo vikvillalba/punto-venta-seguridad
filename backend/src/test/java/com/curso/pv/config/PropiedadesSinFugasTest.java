@@ -52,5 +52,7 @@ class PropiedadesSinFugasTest {
     void sinSqlEnElLog() {
         assertThat(yml).doesNotContainPattern("org\\.hibernate\\.SQL:\\s*(DEBUG|TRACE)");
         assertThat(yml).doesNotContainPattern("org\\.hibernate\\.orm\\.jdbc\\.bind:\\s*TRACE");
+        // show-sql escribe en la consola sin importar el nivel de logging
+        assertThat(yml).doesNotContainPattern("show-sql:\\s*true");
     }
 }
