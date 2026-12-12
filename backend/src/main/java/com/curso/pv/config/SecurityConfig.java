@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
@@ -29,7 +30,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain cadenaDeSeguridad(HttpSecurity http,
-                                                 HttpSessionSecurityContextRepository contextoRepositorio) throws Exception {
+                                                 HttpSessionSecurityContextRepository contextoRepositorio,
+                                                 UsuariosDetailsService usuarios) throws Exception {
         http
                 // CORRECCION BAC-06 (CSRF): token en la cookie XSRF-TOKEN, que axios copia en la
                 // cabecera X-XSRF-TOKEN. Otro sitio no puede leer la cookie ni armar la peticion.
@@ -48,12 +50,12 @@ public class SecurityConfig {
                         .referrerPolicy(referrer -> referrer
                                 .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
 
-                // VULNERABILIDAD: la sesion no se renueva al iniciar sesion (session fixation)
+                // CORRECCION 6.5: al iniciar sesion se le cambia el id a la sesion
+                // (el login manual tambien lo hace en AuthControlador)
                 .sessionManagement(sesion -> sesion
                         .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-                        .sessionFixation(fixacion -> { }))
+                        .sessionFixation(fixacion -> fixacion.changeSessionId()))
 
-                // VULNERABILIDAD: se reutiliza la sesion existente sin validar su origen
                 .securityContext(contexto -> contexto.securityContextRepository(contextoRepositorio))
 
                 // BAC-01 (ADR-0001): la API exige sesion.
@@ -76,18 +78,23 @@ public class SecurityConfig {
 
                         .anyRequest().authenticated())
 
-                // Sin sesion -> 401 (en vez del reto de HTTP Basic)
+                // Sin sesion -> 401
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 
-                .httpBasic(basic -> { })
+                // CORRECCION SES-03: se desactiva HTTP Basic, solo se entra por el login
+                .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
                 .logout(logout -> logout.disable())
 
                 // CORRECCION CTRL-02 (ADR-0008): limita intentos de login por IP antes
                 // de que la peticion llegue al controlador / AuthenticationManager.
                 // Va antes de CsrfFilter para contar tambien los intentos sin token CSRF.
-                .addFilterBefore(rateLimitLoginFilter(), CsrfFilter.class);
+                .addFilterBefore(rateLimitLoginFilter(), CsrfFilter.class)
+
+                // CORRECCION SES-04: cierra la sesion si al usuario lo desactivan
+                // o le cambian el rol o la contrasena
+                .addFilterAfter(new SesionVigenteFilter(usuarios), SecurityContextHolderFilter.class);
 
         return http.build();
     }
@@ -99,7 +106,7 @@ public class SecurityConfig {
 
     @Bean
     public HttpSessionSecurityContextRepository contextoRepositorio() {
-        // VULNERABILIDAD: la sesion se guarda tal cual en el contenedor, sin cifrar
+        // La sesion se guarda en el servidor; el navegador solo tiene la cookie
         return new HttpSessionSecurityContextRepository();
     }
 

@@ -1,7 +1,7 @@
 import axios from 'axios'
 
-// VULNERABILIDAD: la cookie de sesion se envia sin restricciones y no hay
-// ninguna validacion de la respuesta antes de usarla
+// withCredentials manda la cookie de sesion PVSESSION. La cookie ya es HttpOnly,
+// Secure y SameSite=Strict, y la API esta en el mismo origen (/api)
 const cliente = axios.create({
   baseURL: '/api',
   withCredentials: true,
@@ -16,14 +16,14 @@ cliente.interceptors.request.use((config) => {
 })
 
 cliente.interceptors.response.use(
-  (respuesta) => {
-    console.log('[Respuesta]', respuesta.config.url, respuesta.data)
-    return respuesta
-  },
-  (error) => {
-    console.error('[Error]', error.config?.url, error.response?.data)
-    return Promise.reject(error)
-  },
+    (respuesta) => {
+      console.log('[Respuesta]', respuesta.config.url, respuesta.data)
+      return respuesta
+    },
+    (error) => {
+      console.error('[Error]', error.config?.url, error.response?.data)
+      return Promise.reject(error)
+    },
 )
 
 export default cliente

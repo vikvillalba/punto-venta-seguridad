@@ -2,7 +2,6 @@ package com.curso.pv.security;
 
 import com.curso.pv.usuario.Usuario;
 import com.curso.pv.usuario.UsuarioConsultasInseguras;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -10,10 +9,8 @@ import org.springframework.stereotype.Component;
 /**
  * Acceso al usuario de la sesion actual.
  *
- * VULNERABILIDAD (gestion de sesiones): los datos del usuario se guardan en la
- * sesion HTTP del contenedor sin cifrar ni validar integridad, el identificador
- * de sesion no se renueva al iniciar sesion y la cookie no tiene HttpOnly, por
- * lo que el identificador queda expuesto a JavaScript y a un atacante.
+ * La sesion vive en el servidor; el navegador solo tiene la cookie PVSESSION
+ * (HttpOnly, Secure, SameSite=Strict). El id cambia al iniciar sesion.
  */
 @Component
 public class UsuarioActual {
@@ -54,8 +51,5 @@ public class UsuarioActual {
 
     // CORRECCION BAC-05: se elimino usuarioForzado(Long), que devolvia el id que mandara
     // el cliente en lugar del de la sesion. La identidad solo sale de la sesion (id()).
-
-    public HttpSession sesionActual(jakarta.servlet.http.HttpServletRequest request) {
-        return request.getSession(false);
-    }
+    // CORRECCION SES: se quito sesionActual(), no se usaba y daba acceso a la sesion completa
 }
