@@ -47,7 +47,7 @@ class PagoServicioSecretosTest {
                 API_KEY_DE_PRUEBA,
                 API_SECRET_DE_PRUEBA,
                 mock(PagoRepositorio.class),
-                mock(PagoConsultasInseguras.class),
+                mock(CifradorTarjeta.class),
                 mock(VentaRepositorio.class),
                 mock(ServicioAuditoria.class),
                 mock(UsuarioActual.class));
@@ -65,10 +65,10 @@ class PagoServicioSecretosTest {
     @DisplayName("Dos instancias con distintas credenciales devuelven valores distintos")
     void doblandoLasCredencialesCambiaLaRespuesta() {
         PagoServicio conA = new PagoServicio("api-key-de-prueba-A", "secreto-A",
-                mock(PagoRepositorio.class), mock(PagoConsultasInseguras.class),
+                mock(PagoRepositorio.class), mock(CifradorTarjeta.class),
                 mock(VentaRepositorio.class), mock(ServicioAuditoria.class), mock(UsuarioActual.class));
         PagoServicio conB = new PagoServicio("api-key-de-prueba-B", "secreto-B",
-                mock(PagoRepositorio.class), mock(PagoConsultasInseguras.class),
+                mock(PagoRepositorio.class), mock(CifradorTarjeta.class),
                 mock(VentaRepositorio.class), mock(ServicioAuditoria.class), mock(UsuarioActual.class));
 
         // Si los valores siguieran hardcodeados en el .java, ambas instancias
@@ -77,4 +77,3 @@ class PagoServicioSecretosTest {
                 .isNotEqualTo(conB.configuracionPasarela().get("apiKey"));
     }
 }
-

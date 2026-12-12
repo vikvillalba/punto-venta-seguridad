@@ -34,7 +34,7 @@ public class PagoServicio {
     private final String apiSecret;
 
     private final PagoRepositorio pagos;
-    private final PagoConsultasInseguras consultas;
+    private final CifradorTarjeta cifrador;
     private final VentaRepositorio ventas;
     private final ServicioAuditoria auditoria;
     private final UsuarioActual usuarioActual;
@@ -42,14 +42,14 @@ public class PagoServicio {
     public PagoServicio(@Value("${app.pasarela-api-key}") String apiKey,
                         @Value("${app.pasarela-secret}") String apiSecret,
                         PagoRepositorio pagos,
-                        PagoConsultasInseguras consultas,
+                        CifradorTarjeta cifrador,
                         VentaRepositorio ventas,
                         ServicioAuditoria auditoria,
                         UsuarioActual usuarioActual) {
         this.apiKey = apiKey;
         this.apiSecret = apiSecret;
         this.pagos = pagos;
-        this.consultas = consultas;
+        this.cifrador = cifrador;
         this.ventas = ventas;
         this.auditoria = auditoria;
         this.usuarioActual = usuarioActual;
@@ -65,11 +65,8 @@ public class PagoServicio {
         return venta;
     }
 
-    /**
-     * VULNERABILIDAD (cifrado en reposo, familia 5): el PAN y el CVV todavia se guardan
-     * sin cifrar en la tabla pagos. CORRECCION DATA-01 (ADR-0014): ya no salen en la
-     * respuesta, en el log ni en la auditoria.
-     */
+    // CORRECCION CRY-01 / CRY-02: el PAN se guarda cifrado y el CVV no se guarda nunca.
+    // CORRECCION DATA-01 (ADR-0014): tampoco salen en la respuesta, el log ni la auditoria.
     @Transactional
     public Map<String, Object> procesar(PagoRequest datos) {
         Map<String, Object> respuesta = new HashMap<>();
@@ -82,7 +79,7 @@ public class PagoServicio {
         String metodo = datos.metodo() != null ? datos.metodo() : "TARJETA";
         String titular = datos.titular();
         String numeroTarjeta = datos.numeroTarjeta();
-        String cvv = datos.cvv();
+        // El CVV solo se usaria para autorizar el cobro con la pasarela; no se guarda
         String vencimiento = datos.fechaVencimiento();
         BigDecimal monto = venta.getTotal();             // el monto lo pone el servidor
 
@@ -90,8 +87,9 @@ public class PagoServicio {
         pago.setVentaId(ventaId);
         pago.setMetodo(metodo);
         pago.setTitular(titular);
-        pago.setNumeroTarjeta(numeroTarjeta);
-        pago.setCvv(cvv);
+        // CORRECCION CRY-01: se guarda el PAN cifrado y aparte sus ultimos 4 digitos
+        pago.setNumeroTarjeta(cifrador.cifrar(numeroTarjeta));
+        pago.setPanUltimos4(ultimos4(numeroTarjeta));
         pago.setFechaVencimiento(vencimiento);
         pago.setMonto(monto);
         pago.setEstado("APROBADO");
@@ -141,10 +139,27 @@ public class PagoServicio {
         return pagos.findByVentaId(ventaId);
     }
 
-    // VULNERABILIDAD: permite enumerar las tarjetas guardadas en la base
+    // CORRECCION CRY-01: como el PAN esta cifrado (y cada cifrado sale distinto) ya no se
+    // puede buscar con SQL. Se descifra en el servidor y se compara. Solo ADMIN (SecurityConfig).
+    // De paso se quito la consulta SQL concatenada (PagoConsultasInseguras)
     @Transactional(readOnly = true)
-    public List<?> porTarjeta(String numero) {
-        return consultas.porTarjeta(numero);
+    public List<Pago> porTarjeta(String numero) {
+        String buscado = numero == null ? "" : numero.replaceAll("\\D", "");
+        if (buscado.length() < 13 || buscado.length() > 19) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Numero de tarjeta invalido");
+        }
+        return pagos.findAll().stream()
+                .filter(p -> buscado.equals(cifrador.descifrar(p.getNumeroTarjeta())))
+                .toList();
+    }
+
+    // Ultimos 4 digitos del PAN (null si no hay tarjeta)
+    private static String ultimos4(String pan) {
+        if (pan == null) {
+            return null;
+        }
+        String digitos = pan.replaceAll("\\D", "");
+        return digitos.length() < 4 ? null : digitos.substring(digitos.length() - 4);
     }
 
     // CORRECCION DATA-02 (ADR-0014): antes devolvia apiKey y apiSecret en claro. La API
