@@ -135,7 +135,10 @@ class PagoDatosSensiblesTest {
     @DisplayName("PagoDTO no tiene campos para el PAN completo, el CVV ni el vencimiento")
     void pagoDtoSinCampos() {
         Pago pago = new Pago();
-        pago.setNumeroTarjeta(PAN);
+        // Como queda en la base desde ADR-0016: el PAN cifrado (con digitos que no son los
+        // de la tarjeta) y los ultimos 4 aparte. Si el DTO enmascarara numero_tarjeta,
+        // saldria "**** 9876" en lugar de "**** 1111".
+        pago.setNumeroTarjeta("q8Zt2Lw7Xc0Vb5Nm3Kj1Hg9Fd4Sa-cifrado-9876");
         pago.setPanUltimos4("1111");
         pago.setFechaVencimiento(VENCIMIENTO);
 

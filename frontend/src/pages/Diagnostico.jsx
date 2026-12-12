@@ -52,16 +52,9 @@ export default function Diagnostico() {
                 {pasarela && <pre>{JSON.stringify(pasarela, null, 2)}</pre>}
             </section>
 
-            <section>
-                <h2>Spring Boot Actuator</h2>
-                {/* CORRECCION 4.5 (HARD-02, ADR-0014): solo health esta expuesto; env,
-                    configprops y heapdump ya no existen, asi que no se enlazan */}
-                <p>
-                    <a href="/actuator/health" target="_blank" rel="noreferrer">
-                        /actuator/health
-                    </a>
-                </p>
-            </section>
+            {/* CORRECCION 4.5 (HARD-02, ADR-0014): ya no se enlaza actuator. env, configprops
+                y heapdump no existen, y nginx solo reenvia /api/ al backend. El estado del
+                backend sale arriba (/api/salud). */}
         </div>
     )
 }

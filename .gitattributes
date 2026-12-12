@@ -1,0 +1,5 @@
+# Los scripts que corren dentro de contenedores Linux necesitan finales de linea LF.
+# Sin esto, Git en Windows (core.autocrlf) los convierte a CRLF y bash falla con
+# "/bin/bash^M: bad interpreter" (por ejemplo database/03-usuario-app.sh en MySQL).
+*.sh   text eol=lf
+mvnw   text eol=lf

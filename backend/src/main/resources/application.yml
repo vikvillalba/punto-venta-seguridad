@@ -43,8 +43,11 @@ spring:
       # CORRECCION HARD-03: el usuario de la app no tiene permisos de DDL;
       # el esquema lo crea database/init.sql, Hibernate no lo modifica.
       ddl-auto: none
-    show-sql: true
-    format-sql: true
+    # CORRECCION CRY-02 (ADR-0014): show-sql imprime cada consulta directo en la consola
+    # del contenedor (sin pasar por los niveles de logging). Las consultas nativas
+    # inseguras llevan los valores concatenados, como el numero de tarjeta buscado.
+    show-sql: false
+    format-sql: false
     open-in-view: true
     properties:
       hibernate:

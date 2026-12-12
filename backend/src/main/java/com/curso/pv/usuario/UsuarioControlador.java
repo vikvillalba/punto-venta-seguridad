@@ -56,8 +56,10 @@ public class UsuarioControlador {
     }
 
     @PostMapping("/{id}/password")
-    public void cambiarPassword(@PathVariable Long id, @RequestParam String password) {
-        // VULNERABILIDAD: la contrasena viaja por la URL (otro hallazgo, SES/DATA)
-        servicio.cambiarPassword(id, password);
+    public void cambiarPassword(@PathVariable Long id, @Valid @RequestBody CambioPasswordRequest datos) {
+        // CORRECCION DATA (ADR-0014): antes la contrasena viajaba en la URL (?password=...) y
+        // quedaba en el historial del navegador y en los logs de nginx y de proxies. Ahora va
+        // en el cuerpo JSON, validada.
+        servicio.cambiarPassword(id, datos.password());
     }
 }

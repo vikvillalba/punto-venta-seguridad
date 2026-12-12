@@ -3,6 +3,7 @@ package com.curso.pv.config;
 import com.curso.pv.auth.AuthControlador;
 import com.curso.pv.auth.AuthServicio;
 import com.curso.pv.security.UsuariosDetailsService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +12,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -30,6 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -77,13 +78,14 @@ class SesionSeguraTest {
                 .thenReturn(vendedor("vendedor", "ROL_VENDEDOR", true));
     }
 
-    // Hace login y regresa la sesion que quedo abierta
-    private MockHttpSession iniciarSesion() throws Exception {
-        return (MockHttpSession) mvc.perform(post("/api/auth/login").with(csrf()).with(ipNueva())
+    // Hace login y regresa la cookie con el JWT. JWT (ADR-0017): la identidad ya no se
+    // guarda en la sesion del servidor, viaja en la cookie HttpOnly PVTOKEN
+    private Cookie iniciarSesion() throws Exception {
+        return mvc.perform(post("/api/auth/login").with(csrf()).with(ipNueva())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CREDENCIALES))
                 .andExpect(status().isOk())
-                .andReturn().getRequest().getSession(false);
+                .andReturn().getResponse().getCookie("PVTOKEN");
     }
 
     // Al hacer login el id de la sesion debe cambiar
@@ -96,15 +98,14 @@ class SesionSeguraTest {
         mvc.perform(post("/api/auth/login").session(sesion).with(csrf()).with(ipNueva())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CREDENCIALES))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                // JWT (ADR-0017): el usuario queda logueado con la cookie PVTOKEN
+                .andExpect(cookie().exists("PVTOKEN"));
 
-        // El id cambio, pero el carrito sigue y el usuario quedo logueado
+        // El id cambio y el carrito sigue; la identidad ya no se guarda en la sesion
         assertThat(sesion.getId()).isNotEqualTo(ID_DEL_ATACANTE);
         assertThat(sesion.getAttribute("carrito")).isEqualTo("se conserva");
-        SecurityContext contexto = (SecurityContext) sesion.getAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-        assertThat(contexto).isNotNull();
-        assertThat(contexto.getAuthentication().getName()).isEqualTo("vendedor");
+        assertThat(sesion.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)).isNull();
     }
 
     // El login no debe regresar el sessionId
@@ -162,9 +163,9 @@ class SesionSeguraTest {
     // Si nada cambia, la sesion sigue funcionando
     @Test
     void sesionSigueSiNadaCambia() throws Exception {
-        MockHttpSession sesion = iniciarSesion();
+        Cookie token = iniciarSesion();
 
-        mvc.perform(get("/api/auth/yo").session(sesion))
+        mvc.perform(get("/api/auth/yo").cookie(token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("vendedor"));
     }
@@ -172,47 +173,47 @@ class SesionSeguraTest {
     // Si desactivan al usuario, su sesion abierta se cierra
     @Test
     void sesionSeCierraSiDesactivanAlUsuario() throws Exception {
-        MockHttpSession sesion = iniciarSesion();
+        Cookie token = iniciarSesion();
         when(usuariosDetailsService.loadUserByUsername("vendedor"))
                 .thenReturn(vendedor("vendedor", "ROL_VENDEDOR", false));
 
-        mvc.perform(get("/api/auth/yo").session(sesion))
+        mvc.perform(get("/api/auth/yo").cookie(token))
                 .andExpect(status().isUnauthorized());
-        assertThat(sesion.isInvalid()).isTrue();
+        // JWT (ADR-0017): ya no hay sesion que invalidar; el token deja de servir (401)
     }
 
     // Si le cambian el rol, su sesion abierta se cierra
     @Test
     void sesionSeCierraSiCambiaElRol() throws Exception {
-        MockHttpSession sesion = iniciarSesion();
+        Cookie token = iniciarSesion();
         when(usuariosDetailsService.loadUserByUsername("vendedor"))
                 .thenReturn(vendedor("vendedor", "ROL_ADMIN", true));
 
-        mvc.perform(get("/api/auth/yo").session(sesion))
+        mvc.perform(get("/api/auth/yo").cookie(token))
                 .andExpect(status().isUnauthorized());
-        assertThat(sesion.isInvalid()).isTrue();
+        // JWT (ADR-0017): ya no hay sesion que invalidar; el token deja de servir (401)
     }
 
     // Si le cambian la contrasena, su sesion abierta se cierra
     @Test
     void sesionSeCierraSiCambiaLaContrasena() throws Exception {
-        MockHttpSession sesion = iniciarSesion();
+        Cookie token = iniciarSesion();
         when(usuariosDetailsService.loadUserByUsername("vendedor"))
                 .thenReturn(vendedor("otraContrasena", "ROL_VENDEDOR", true));
 
-        mvc.perform(get("/api/auth/yo").session(sesion))
+        mvc.perform(get("/api/auth/yo").cookie(token))
                 .andExpect(status().isUnauthorized());
-        assertThat(sesion.isInvalid()).isTrue();
+        // JWT (ADR-0017): ya no hay sesion que invalidar; el token deja de servir (401)
     }
 
     // Con una sesion vieja que ya no sirve, el login sigue funcionando
     @Test
     void loginFuncionaConSesionViejaQueYaNoSirve() throws Exception {
-        MockHttpSession sesion = iniciarSesion();
+        Cookie token = iniciarSesion();
         when(usuariosDetailsService.loadUserByUsername("vendedor"))
                 .thenReturn(vendedor("vendedor", "ROL_ADMIN", true));
 
-        mvc.perform(post("/api/auth/login").session(sesion).with(csrf()).with(ipNueva())
+        mvc.perform(post("/api/auth/login").cookie(token).with(csrf()).with(ipNueva())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CREDENCIALES))
                 .andExpect(status().isOk())

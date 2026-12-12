@@ -103,10 +103,3 @@ cd backend && ./mvnw test -Dtest='ValidadorDeDestinoTest,IntegracionSsrfTest,Ssr
 ### Comprobado fuera de Maven
 
 En el entorno de desarrollo no hay acceso a Maven Central. `ValidadorDeDestino` se compiló con Java contra stubs mínimos de Spring y se corrieron todos los casos de `ValidadorDeDestinoTest` y los de `IntegracionSsrfTest` que dependen del validador: **0 fallos**. El frontend compila (`vite build`) y `npm test` sigue 5/5.
-
-### Resultados
-
-| Suite | Resultado |
-|---|---|
-| Casos del validador (fuera de Maven) | 33 rechazos + 5 permitidos + 27 IP, 0 fallos |
-| `./mvnw test` (backend) | Pendiente de ejecutar en una máquina con acceso a Maven Central |

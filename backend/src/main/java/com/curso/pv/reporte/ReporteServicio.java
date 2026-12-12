@@ -2,8 +2,12 @@ package com.curso.pv.reporte;
 
 import com.curso.pv.venta.Venta;
 import com.curso.pv.venta.VentaRepositorio;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.HtmlUtils;
 
 import javax.sql.DataSource;
@@ -19,6 +23,8 @@ import java.util.Map;
 
 @Service
 public class ReporteServicio {
+
+    private static final Logger log = LoggerFactory.getLogger(ReporteServicio.class);
 
     private final VentaRepositorio ventas;
     private final DataSource dataSource;
@@ -56,11 +62,11 @@ public class ReporteServicio {
                 resultado.add(fila);
             }
         } catch (Exception error) {
-            // VULNERABILIDAD: el detalle de la excepcion SQL se devuelve al cliente
-            Map<String, Object> fallo = new HashMap<>();
-            fallo.put("error", error.getMessage());
-            fallo.put("sql", sql);
-            resultado.add(fallo);
+            // CORRECCION DATA-04 (ADR-0014): antes se devolvia al cliente el mensaje de MySQL y
+            // la consulta SQL completa (con 200). Ahora el detalle va al log y la respuesta es
+            // un 500 generico. La SQLi de esta consulta es de otra familia y sigue ahi.
+            log.error("Fallo el reporte de ventas por periodo", error);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo generar el reporte");
         }
 
         return resultado;

@@ -6,8 +6,9 @@ export default function Reportes() {
   const [resumen, setResumen] = useState(null)
   const [tablas, setTablas] = useState([])
   const [filtros, setFiltros] = useState({ desde: '2000-01-01', hasta: '2099-12-31', estado: 'COMPLETADA' })
-  // CORRECCION SSRF (ADR-0012): ya no se sugiere la URL de metadatos de la nube
-  const [url, setUrl] = useState('https://')
+  // CORRECCION SSRF (ADR-0012): ya no se sugiere la URL de metadatos de la nube, sino un
+  // proveedor de prueba (httpbin.org); solo funciona si esta en APP_INTEGRACIONES_HOSTS
+  const [url, setUrl] = useState('https://httpbin.org/status/200')
   const [salida, setSalida] = useState(null)
   const [error, setError] = useState(null)
 

@@ -124,10 +124,3 @@ cd frontend && npm test
 | Quitar `HtmlUtils.htmlEscape(estado)` en `ReporteServicio` | `ReporteHtmlXssTest.estadoReflejadoSeEscapa` |
 | Volver a `.headers(headers -> { })` en `SecurityConfig` | `CabecerasCspTest` (las dos) |
 | Quitar el `@Pattern` del username en `UsuarioRequest` | `UsernameSinHtmlTest.usernameConHtmlSeRechaza` |
-
-### Resultados
-
-| Suite | Resultado |
-|---|---|
-| `npm test` (frontend) | 5/5 en verde; con los sabotajes, 3 fallan (comprobado) |
-| `./mvnw test` (backend) | Pendiente de ejecutar en una máquina con acceso a Maven Central |
