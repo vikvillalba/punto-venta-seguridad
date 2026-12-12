@@ -46,7 +46,6 @@ class DatosSensiblesWebTest {
 
     private static final RequestPostProcessor ADMIN = user("admin").authorities(() -> "ROL_ADMIN");
     private static final String PAN = "4111111111111111";
-    private static final String CVV = "737";
     private static final String JWT_SECRET = "clave-jwt-insegura-de-larga-utilizada-para-firmar";
 
     @Autowired
@@ -65,8 +64,9 @@ class DatosSensiblesWebTest {
         Pago pago = new Pago();
         pago.setId(1L);
         pago.setVentaId(7L);
+        // Aunque el campo trajera el PAN en claro, la API solo arma "**** 1111" con los ultimos 4
         pago.setNumeroTarjeta(PAN);
-        pago.setCvv(CVV);
+        pago.setPanUltimos4("1111");
         pago.setFechaVencimiento("12/29");
         pago.setMonto(new BigDecimal("150.00"));
         pago.setReferencia("TXN-ABCDEF12");

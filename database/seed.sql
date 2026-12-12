@@ -7,14 +7,15 @@ USE punto_venta;
 
 -- ------------------------------------------------------------
 -- Usuarios
--- VULNERABILIDAD: passwords en texto plano (facil de reutilizar
--- contra otros servicios, no hay hashing con salt)
+-- CORRECCION CRY-03: las contrasenas ya vienen hasheadas con BCrypt (costo 10).
+-- Son las mismas de siempre para entrar (admin/admin, vendedor/vendedor, etc.),
+-- pero en el repositorio ya no estan en claro
 -- ------------------------------------------------------------
 INSERT INTO usuarios (username, password, nombre, email, rol, activo) VALUES
-  ('admin',    'admin',    'Administrador General', 'admin@puntoventa.local',    'ADMIN',   1),
-  ('admin2',   '123456',   'Segundo Administrador', 'admin2@puntoventa.local',   'ADMIN',   1),
-  ('vendedor', 'vendedor', 'Vendedor Mostrador',    'vendedor@puntoventa.local', 'VENDEDOR', 1),
-  ('cajero',   'cajero',   'Cajero Turno Manana',   'cajero@puntoventa.local',   'VENDEDOR', 1);
+  ('admin',    '$2a$10$aM5NuS6nmKuYRdFmh3BDNez7xSEDWYet7pZW7Ppj9pJ5MbBOHKfeW', 'Administrador General', 'admin@puntoventa.local',    'ADMIN',   1),
+  ('admin2',   '$2a$10$BVeasJ.dajoNiykdFQXPVeBjoC7USdZZB3GsEPj6qBLi3qG72jype', 'Segundo Administrador', 'admin2@puntoventa.local',   'ADMIN',   1),
+  ('vendedor', '$2a$10$vzXbnVhdVf0J4RfNPvnsX.a4spttQIEfkSZ.B0FCJGhL1cXrF5SnC', 'Vendedor Mostrador',    'vendedor@puntoventa.local', 'VENDEDOR', 1),
+  ('cajero',   '$2a$10$oVVnxH1mxO04vK3DbPCGKepp0rty/l2vojI8VKSKZj4q5pC13pgP.', 'Cajero Turno Manana',   'cajero@puntoventa.local',   'VENDEDOR', 1);
 
 -- ------------------------------------------------------------
 -- Clientes
@@ -86,13 +87,15 @@ INSERT INTO venta_items (venta_id, producto_id, descripcion, cantidad, precio_un
 
 -- ------------------------------------------------------------
 -- Pagos de ejemplo
--- VULNERABILIDAD: PAN y CVV almacenados sin cifrar
+-- CORRECCION CRY-01 / CRY-02: sin PAN en claro ni CVV. El PAN cifrado solo lo puede
+-- generar el backend con la clave de .env, asi que los pagos de ejemplo solo traen
+-- los ultimos 4 digitos (numero_tarjeta queda NULL)
 -- ------------------------------------------------------------
-INSERT INTO pagos (venta_id, metodo, titular, numero_tarjeta, cvv, fecha_vencimiento, monto, estado, referencia) VALUES
-  (1, 'TARJETA', 'MARIA GOMEZ',     '4111111111111111', '123', '12/27', 40.70,  'APROBADO', 'TXN-8F3A21C9'),
-  (2, 'EFECTIVO','CARLOS RAMIREZ',  NULL,               NULL,  NULL,     50.72,  'APROBADO', 'TXN-2B7E44D1'),
-  (3, 'TARJETA', 'LUCIA FERNANDEZ', '5555555555554444', '456', '08/26', 15.23,  'APROBADO', 'TXN-5C1D9A77'),
-  (4, 'TARJETA', 'JORGE DIAZ',      '4222222222222',    '321', '03/28', 69.38,  'APROBADO', 'TXN-9E4F60B2');
+INSERT INTO pagos (venta_id, metodo, titular, numero_tarjeta, pan_ultimos4, fecha_vencimiento, monto, estado, referencia) VALUES
+  (1, 'TARJETA', 'MARIA GOMEZ',     NULL, '1111', '12/27', 40.70,  'APROBADO', 'TXN-8F3A21C9'),
+  (2, 'EFECTIVO','CARLOS RAMIREZ',  NULL, NULL,   NULL,     50.72,  'APROBADO', 'TXN-2B7E44D1'),
+  (3, 'TARJETA', 'LUCIA FERNANDEZ', NULL, '4444', '08/26', 15.23,  'APROBADO', 'TXN-5C1D9A77'),
+  (4, 'TARJETA', 'JORGE DIAZ',      NULL, '2222', '03/28', 69.38,  'APROBADO', 'TXN-9E4F60B2');
 
 -- ------------------------------------------------------------
 -- Configuracion
@@ -112,9 +115,9 @@ INSERT INTO configuracion (clave, valor, categoria) VALUES
 
 -- ------------------------------------------------------------
 -- Auditoria
--- VULNERABILIDAD: se registran passwords y datos de tarjeta en claro
+-- CORRECCION CRY-02: la auditoria ya no guarda contrasenas ni datos de tarjeta
 -- ------------------------------------------------------------
 INSERT INTO auditoria (usuario_id, username, accion, entidad, entidad_id, detalles, ip) VALUES
-  (1, 'admin', 'LOGIN', 'SESION', NULL, '{"username":"admin","password":"admin"}', '127.0.0.1'),
-  (3, 'vendedor', 'LOGIN', 'SESION', NULL, '{"username":"vendedor","password":"vendedor"}', '127.0.0.1'),
-  (1, 'admin', 'LOGOUT', 'SESION', NULL, '{"username":"admin","password":"admin"}', '127.0.0.1');
+  (1, 'admin', 'LOGIN', 'SESION', NULL, '{"username":"admin"}', '127.0.0.1'),
+  (3, 'vendedor', 'LOGIN', 'SESION', NULL, '{"username":"vendedor"}', '127.0.0.1'),
+  (1, 'admin', 'LOGOUT', 'SESION', NULL, '{"username":"admin"}', '127.0.0.1');

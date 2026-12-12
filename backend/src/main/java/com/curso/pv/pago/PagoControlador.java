@@ -40,16 +40,11 @@ public class PagoControlador {
         return servicio.porVenta(ventaId).stream().map(PagoDTO::de).toList();
     }
 
-    // VULNERABILIDAD: permite enumerar tarjetas por numero completo (ahora solo ADMIN)
+    // Busqueda por tarjeta: solo ADMIN (SecurityConfig). CORRECCION CRY-01: ya no usa SQL
+    // concatenado, compara contra el PAN descifrado. El resultado sale como PagoDTO
     @GetMapping("/tarjeta")
-    // CORRECCION DATA-01 (ADR-0014): el resultado tambien sale como PagoDTO. La SQLi de la
-    // busqueda es de otra familia y sigue ahi.
     public List<PagoDTO> porTarjeta(@RequestParam String numero) {
-        return servicio.porTarjeta(numero).stream()
-                .filter(Pago.class::isInstance)
-                .map(Pago.class::cast)
-                .map(PagoDTO::de)
-                .toList();
+        return servicio.porTarjeta(numero).stream().map(PagoDTO::de).toList();
     }
 
     // CORRECCION DATA-02 y 4.7 (ADR-0014): antes la API key de la pasarela se mandaba en

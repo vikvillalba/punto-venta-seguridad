@@ -27,13 +27,15 @@ public class Pago {
     @Column(name = "titular")
     private String titular;
 
-    // VULNERABILIDAD: el PAN completo se guarda sin cifrar en reposo
+    // CORRECCION CRY-01: aqui se guarda el PAN cifrado (CifradorTarjeta), nunca en claro
     @Column(name = "numero_tarjeta")
     private String numeroTarjeta;
 
-    // VULNERABILIDAD: el CVV se almacena, cuando nunca deberia guardarse
-    @Column(name = "cvv")
-    private String cvv;
+    // CORRECCION CRY-01: los ultimos 4 digitos, para mostrar "**** 1111" sin descifrar
+    @Column(name = "pan_ultimos4")
+    private String panUltimos4;
+
+    // CORRECCION CRY-02: se quito el campo cvv. El CVV nunca se guarda
 
     @Column(name = "fecha_vencimiento")
     private String fechaVencimiento;
@@ -90,12 +92,12 @@ public class Pago {
         this.numeroTarjeta = numeroTarjeta;
     }
 
-    public String getCvv() {
-        return cvv;
+    public String getPanUltimos4() {
+        return panUltimos4;
     }
 
-    public void setCvv(String cvv) {
-        this.cvv = cvv;
+    public void setPanUltimos4(String panUltimos4) {
+        this.panUltimos4 = panUltimos4;
     }
 
     public String getFechaVencimiento() {

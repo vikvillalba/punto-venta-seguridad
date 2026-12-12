@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -71,7 +72,8 @@ class PagoDatosSensiblesTest {
         when(usuarioActual.username()).thenReturn("cajero");
         when(pagos.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
 
-        servicio = new PagoServicio(API_KEY, API_SECRET, pagos, mock(PagoConsultasInseguras.class),
+        servicio = new PagoServicio(API_KEY, API_SECRET, pagos,
+                new CifradorTarjeta(Base64.getEncoder().encodeToString(new byte[32])),
                 ventas, new ServicioAuditoria(auditoriaRepo), usuarioActual);
 
         // Se captura todo, incluso DEBUG: ningun nivel de log debe llevar estos datos
@@ -134,7 +136,7 @@ class PagoDatosSensiblesTest {
     void pagoDtoSinCampos() {
         Pago pago = new Pago();
         pago.setNumeroTarjeta(PAN);
-        pago.setCvv(CVV);
+        pago.setPanUltimos4("1111");
         pago.setFechaVencimiento(VENCIMIENTO);
 
         PagoDTO dto = PagoDTO.de(pago);
