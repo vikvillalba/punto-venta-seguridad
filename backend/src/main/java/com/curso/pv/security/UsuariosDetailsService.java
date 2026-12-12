@@ -27,10 +27,12 @@ public class UsuariosDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("Usuario no encontrado: " + username);
         }
 
-        // VULNERABILIDAD: no se verifica que el usuario este activo
+        // CORRECCION SES-04: si el usuario esta desactivado no puede iniciar sesion
+        // (Spring lanza DisabledException y el login responde 401)
         return User.withUsername(usuario.getUsername())
                 .password(usuario.getPassword())
                 .authorities(CodificadorEnClaro.autoridadesDe(usuario.getRol()))
+                .disabled(!Boolean.TRUE.equals(usuario.getActivo()))
                 .build();
     }
 }

@@ -1,6 +1,7 @@
 package com.curso.pv.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -11,12 +12,13 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
@@ -32,6 +34,9 @@ public class AuthControlador {
     private final HttpSessionSecurityContextRepository contextoRepositorio;
     private final AuthServicio servicio;
 
+    // CORRECCION 6.5: sirve para cambiarle el id a la sesion cuando alguien inicia sesion
+    private final SessionAuthenticationStrategy estrategiaFijacion = new ChangeSessionIdAuthenticationStrategy();
+
     public AuthControlador(AuthenticationManager authenticationManager,
                            HttpSessionSecurityContextRepository contextoRepositorio,
                            AuthServicio servicio) {
@@ -41,28 +46,31 @@ public class AuthControlador {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales, HttpServletRequest request) {
+    public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales,
+                                   HttpServletRequest request, HttpServletResponse response) {
         String username = credenciales.get("username");
         String password = credenciales.get("password");
 
-        // VULNERABILIDAD: se escribe la contrasena en el log en texto plano (otro hallazgo, fuera de este fix)
         log.info("Intento de login username={}", username);
 
         Authentication autenticacion = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(username, password));
 
+        // CORRECCION 6.5: se cambia el id de la sesion al iniciar sesion,
+        // asi un id viejo (que pudo conocer un atacante) ya no sirve
+        estrategiaFijacion.onAuthentication(autenticacion, request, response);
+
         SecurityContext contexto = SecurityContextHolder.createEmptyContext();
         contexto.setAuthentication(autenticacion);
         SecurityContextHolder.setContext(contexto);
-        contextoRepositorio.saveContext(contexto, request, null);
+        contextoRepositorio.saveContext(contexto, request, response);
 
         // CORRECCION DATA-03: ya no se devuelven "principal" ni "credenciales"
-        // (el principal incluye el hash BCrypt; las credenciales, la contrasena en claro)
+        // CORRECCION 6.7: tampoco se devuelve el sessionId en la respuesta
         Map<String, Object> cuerpo = new HashMap<>();
         cuerpo.put("mensaje", "Sesion iniciada");
         cuerpo.put("username", autenticacion.getName());
         cuerpo.put("autoridades", autenticacion.getAuthorities());
-        cuerpo.put("sessionId", request.getSession(false) != null ? request.getSession(false).getId() : null);
         return ResponseEntity.ok(cuerpo);
     }
 
@@ -74,8 +82,7 @@ public class AuthControlador {
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpServletRequest request) {
-        // CORRECCION SES-02: se invalida la sesion en el servidor (con todo y carrito),
-        // asi la cookie deja de servir y nadie hereda la sesion en el mismo equipo.
+        // CORRECCION SES-02: al cerrar sesion se borra la sesion en el servidor
         HttpSession sesion = request.getSession(false);
         if (sesion != null) {
             sesion.invalidate();
@@ -96,26 +103,6 @@ public class AuthControlador {
         ));
     }
 
-    // VULNERABILIDAD: expone la informacion de la sesion completa al cliente
-    @GetMapping("/sesion")
-    public ResponseEntity<?> infoSesion(HttpServletRequest request) {
-        HttpSession sesion = request.getSession(false);
-        Map<String, Object> info = new HashMap<>();
-        info.put("sessionId", sesion != null ? sesion.getId() : null);
-        info.put("creationTime", sesion != null ? sesion.getCreationTime() : null);
-        info.put("maxInactiveInterval", sesion != null ? sesion.getMaxInactiveInterval() : null);
-        info.put("atributos", sesion != null ? sesion.getAttributeNames().toString() : null);
-        info.put("servidor", sesion != null ? sesion.getServletContext().getServerInfo() : null);
-        return ResponseEntity.ok(info);
-    }
-
-    // VULNERABILIDAD: permite fijar la sesion a un identificador elegido por el atacante
-    @PostMapping("/fijar-sesion")
-    public ResponseEntity<?> fijarSesion(@RequestParam String sessionId, HttpServletRequest request) {
-        HttpSession nueva = request.getSession(true);
-        Map<String, Object> respuesta = new HashMap<>();
-        respuesta.put("sessionIdActual", nueva.getId());
-        respuesta.put("sessionIdSolicitado", sessionId);
-        return ResponseEntity.ok(respuesta);
-    }
+    // CORRECCION 6.5 y 6.7: se quitaron los endpoints /sesion y /fijar-sesion
+    // porque mostraban el id de la sesion y permitian fijarla
 }

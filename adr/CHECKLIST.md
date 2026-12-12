@@ -74,17 +74,17 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 | 6.2 | Cookie `Secure`                            | 🔧     | SES-01   | A07   | Information disclosure | `secure: true`; fuera de `localhost` requiere HTTPS (5.6) |
 | 6.3 | `SameSite` adecuado                        | 🔧     | SES-01   | A07   | Spoofing | `same-site: strict` |
 | 6.4 | Expiración corta y no persistente          | 🔧     | SES-01   | A07   | Spoofing, Elevation of privilege | `timeout: 15m`, `persistent: false`, sin `max-age` |
-| 6.5 | Nuevo id de sesión tras el login           | ❌     | No reportado | A07 | Spoofing | `auth/AuthControlador.java` `login` guarda el contexto sin ejecutar la estrategia de fijación, y existe `POST /api/auth/fijar-sesion` |
-| 6.6 | Logout invalida la sesión                  | ❌     | SES-02   | A07   | Spoofing, Tampering, Elevation of privilege | `auth/AuthControlador.java:73-83`: solo quita el carrito; no llama a `invalidate()` y la cookie sigue siendo válida |
-| 6.7 | El id de sesión no se expone en cuerpo/URL | ❌     | No reportado (se observa en DATA-03) | A07 | Information disclosure, Spoofing | `sessionId` en la respuesta de `POST /api/auth/login` y en `GET /api/auth/sesion` |
-| 6.8 | Sin HTTP Basic                             | ❌     | SES-03   | A07   | Spoofing, Information disclosure | `config/SecurityConfig.java:55`: `httpBasic(basic -> { })` |
+| 6.5 | Nuevo id de sesión tras el login           | 🔧     | No reportado | A07 | Spoofing | `auth/AuthControlador.java` `login`: ejecuta `ChangeSessionIdAuthenticationStrategy` antes de guardar el contexto; `SecurityConfig`: `sessionFixation().changeSessionId()`; se eliminó `POST /api/auth/fijar-sesion`. `SesionSeguraTest`. ADR-0015 |
+| 6.6 | Logout invalida la sesión                  | 🔧     | SES-02   | A07   | Spoofing, Tampering, Elevation of privilege | `auth/AuthControlador.java` `logout`: `sesion.invalidate()` + `SecurityContextHolder.clearContext()`. `LoginYLogoutTest.logoutInvalidaLaSesion` |
+| 6.7 | El id de sesión no se expone en cuerpo/URL | 🔧     | No reportado (se observa en DATA-03) | A07 | Information disclosure, Spoofing | `POST /api/auth/login` ya no devuelve `sessionId`; se eliminó `GET /api/auth/sesion` (el frontend usa `/api/auth/yo`). `SesionSeguraTest`. ADR-0015 |
+| 6.8 | Sin HTTP Basic                             | 🔧     | SES-03   | A07   | Spoofing, Information disclosure | `config/SecurityConfig.java`: `httpBasic(basic -> basic.disable())`. `SesionSeguraTest.httpBasicNoAutentica`. ADR-0015 |
 
 ## Hallazgos del reporte sin control propio en el checklist
 
 | Hallazgo | Estado | Relación |
 |---|---|---|
 | CRY-02 · Payloads sensibles en `auditoria` y logs | 🔧 | `pago/PagoServicio.java:105-115`: log y auditoría del cobro sin PAN, CVV, vencimiento ni credenciales; `log/ServicioAuditoria.java:38`: el log ya no repite payloads; `application.yml:119-120`: sin SQL de Hibernate en el log. `PagoDatosSensiblesTest`. ADR-0014. **Pendiente:** borrar los registros viejos de `backend/logs/` y de la tabla `auditoria` |
-| SES-03 / SES-04 · Usuario desactivado puede iniciar sesión | ❌ | `security/UsuariosDetailsService.java:30-34` no revisa `activo`. Es un fallo de autenticación (A07) sin fila en la plantilla |
+| SES-03 / SES-04 · Usuario desactivado puede iniciar sesión | 🔧 | `security/UsuariosDetailsService.java`: `.disabled(!activo)`, el login responde 401. Además `config/SesionVigenteFilter.java` cierra las sesiones abiertas si al usuario lo desactivan, lo borran o le cambian el rol o la contraseña. `SesionSeguraTest`. ADR-0015 |
 
 ## Resumen
 
@@ -95,5 +95,5 @@ Leyenda: ✅ cumple · ❌ no cumple · 🔧 corregido en este avance · ⏭️ 
 | 3. SSRF | 5 | 0 |
 | 4. Exposición de datos sensibles | 7 | 0 |
 | 5. Criptografía | 1 | 5 |
-| 6. Gestión de sesiones | 4 | 4 |
-| **Total** | **31** | **9** |
+| 6. Gestión de sesiones | 8 | 0 |
+| **Total** | **35** | **5** |
